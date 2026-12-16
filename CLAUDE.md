@@ -85,6 +85,7 @@ These come from the brief and from Kedi.
 - When LED_FAULT goes LOW: blank the LEDs, set LED_EN LOW, report over serial. Never retry automatically.
 - Generate C/C++ tables from `led_map.csv` with `tools/gen_led_map.py`. Never type coordinates or ring ranges by hand.
 - Test sketches go in `Test/<sketch_name>/`. The Task 2 sketch goes in `star_rings/`, as Kedi decided on December 7, 2026.
+- The firmware the star normally runs is `star_modes/`: Kedi's mode list, switched with the XIAO's B button. `star_rings/` stays as the known-good ring sweep.
 - `README.md` is written for people new to this folder. Update it when sketches, commands or the test status change.
 - The LED library is FastLED; Kedi chose it over Adafruit NeoPixel. Don't update the esp32 core (3.3.10) or FastLED (3.10.3) without asking.
 - Task 2 is rings moving inward in gold #B8860B, with fades of about 2 s.
@@ -97,10 +98,10 @@ These come from the brief and from Kedi.
 
 Run these from this folder. `arduino-cli` isn't on PATH; below it means the Arduino IDE's bundled copy, `C:\Program Files\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe`.
 
-- **Generate the LED table:** `python tools/gen_led_map.py Test/star_power_test/led_map.h`, and the same with `star_rings/led_map.h`.
+- **Generate the LED table:** `python tools/gen_led_map.py Test/star_power_test/led_map.h`, and the same with `star_rings/led_map.h` and `star_modes/led_map.h`.
   - It checks `led_map.csv` against Section 2 and stops on the first mismatch. Python standard library only.
   - Rerun it after any change to the CSV. Each sketch needs its own copy, because Arduino only compiles files inside the sketch folder.
-- **Compile** (no board needed): `arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32S3 --warnings all Test/star_power_test`, or `star_rings` in place of the last argument.
+- **Compile** (no board needed): `arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32S3 --warnings all Test/star_power_test`, or `star_rings` or `star_modes` in place of the last argument.
   - The first build takes a few minutes.
   - Warnings from FastLED and the ESP-IDF headers are expected. Warnings from our own files are not.
   - Unchanged sketch files aren't recompiled, so their warnings don't show again; add `--clean` to see them.
@@ -120,7 +121,7 @@ There's no host-side test suite.
 ## Architecture
 
 - **LED map:** `led_map.csv` → `tools/gen_led_map.py` → `<sketch>/led_map.h`. The header defines namespace `led_map`: `kRingStart`, `kRingLen`, `kRingClockwise`, and `kLeds[]` with ring, point, from_tip, x and y for each LED. The data chain is a single string, index 0 to 149. It starts at the bottom tip of the outer ring and snakes inward ring by ring, alternating clockwise and counter-clockwise.
-- **`star_hw.h/.cpp` (namespace `star`)** is the Section 6 safety layer. `Test/star_power_test/` and `star_rings/` each hold a copy; keep the two identical.
+- **`star_hw.h/.cpp` (namespace `star`)** is the Section 6 safety layer. `Test/star_power_test/`, `star_rings/` and `star_modes/` each hold a copy; keep all three identical.
   - `begin()` must run first in `setup()`. It drives LED_EN and LED_DATA LOW, sets up FastLED and attaches the LED_FAULT falling-edge interrupt.
   - Sketches write `star::leds[]`, then call `sendFrame()`. It waits for the previous frame, refuses to send if LED power is off or a fault is latched, and scales the frame down in place if it's over the cap. `showRaw()` in `star_hw.cpp` is the only `FastLED.show()` call.
   - `ledPowerOn()` and `ledPowerOff()` implement the power-on and power-off orders.
@@ -141,6 +142,14 @@ There's no host-side test suite.
   - Static asserts keep ring 1 at full under the cap and gamma at 1 or above. Gamma ≥ 1 means a crossfade never draws more than the brighter of its two rings.
   - The banner prints when a Serial Monitor opens. After that, one line per sweep shows VBUS while dark, the lowest VBUS during the sweep, and LED_FAULT.
   - Commands: `x`, `go`, `?`. After a fault, the user LED stays on.
+- **`star_modes.ino`** is `star_rings` generalized to a mode list.
+  - `kModes[]` at the top holds one line per mode: effect, color, time and name.
+  - The effects are Rings, Radiate, Breathe, Glow and Fill. `drawMode()` dispatches to them.
+  - Whole-star effects top out at `kWholeStarPct` (36%): all 150 LEDs at 36% draw what ring 1 alone draws at full.
+  - Static asserts check every mode against the cap, and check that every mode except Glow has a time above 0.
+  - GPIO0, the B/BOOT button, is read with `INPUT_PULLUP` and debounced at 50 ms. Each press selects the next mode.
+  - The mode is saved with `Preferences` (namespace `star`, key `mode`). The save happens only just before a frame is drawn, when the previous frame finished long ago: a flash write stalls code running from flash and could garble a frame still being sent.
+  - Commands: `m <n>`, `x`, `go`, `?`.
 
 ## Reference material
 

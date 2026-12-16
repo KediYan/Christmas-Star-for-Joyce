@@ -11,6 +11,7 @@ The full hardware description is in [star_hardware_prompt.md](star_hardware_prom
   - Its first run confirmed what steps 3–5 would have checked: the gold shows correctly (GRB color order), every LED in each ring lights, and the rings go from the outside in.
   - On a PC's USB port, VBUS dipped from 5.00 V to 4.66 V at the brightest moment (about 0.91 A estimated), and the XIAO stayed only warm.
   - Current draw and heat near the cap (step 6) remain unmeasured.
+- **Modes** ([star_modes](star_modes/)): four gold modes switched with the XIAO's B button. This four-mode version hasn't been uploaded yet.
 
 ## Before you plug anything in
 
@@ -70,7 +71,8 @@ These break the rules without any warning:
 | `led_map.csv` | Ring, star point, position and chain index of every LED. |
 | `tools/gen_led_map.py` | Checks `led_map.csv` against the brief and generates `led_map.h` for a sketch. |
 | `Test/star_power_test/` | The power-on test sketch (Task 1). |
-| `star_rings/` | The ring animation (Task 2): the firmware the star normally runs. |
+| `star_rings/` | The ring animation on its own (Task 2), kept as a known-good version. |
+| `star_modes/` | The firmware the star normally runs: four modes, switched with the B button. |
 | `MCU Xiao ESP32/` | XIAO ESP32-S3 datasheet. |
 | `CLAUDE.md` | Working notes for Claude Code, the AI assistant used on this project. |
 | `..\Hardware\` | Board design files: the JLCPCB order files (Gerbers, BOMs, pick-and-place), the EasyEDA project backup, a schematic picture and enclosure STEP models. |
@@ -99,7 +101,7 @@ arduino-cli upload -p COM5 --fqbn esp32:esp32:XIAO_ESP32S3 Test/star_power_test
 arduino-cli monitor -p COM5 --config baudrate=115200
 ```
 
-- For the ring animation, use `star_rings` in place of `Test/star_power_test`.
+- For the other sketches, use `star_modes` or `star_rings` in place of `Test/star_power_test`.
 - The first compile takes a few minutes because FastLED is large.
 - Warnings from FastLED and the ESP-IDF headers are expected. Warnings from this project's files are not.
 - If an upload fails or the port disappears: hold BOOT, tap RESET, release BOOT, then upload again.
@@ -112,6 +114,7 @@ arduino-cli monitor -p COM5 --config baudrate=115200
 ```sh
 python tools/gen_led_map.py Test/star_power_test/led_map.h
 python tools/gen_led_map.py star_rings/led_map.h
+python tools/gen_led_map.py star_modes/led_map.h
 ```
 
 The script checks the CSV against Section 2 of the brief and stops at the first mismatch. It checks ring sizes and start indexes, ring directions, tip radii and LED spacing.
@@ -142,9 +145,41 @@ Runs the brief's Section 7 test steps one at a time from the Serial Monitor. Not
 - Typing a step number jumps straight to that step and skips the rest of the current one.
 - On a PC's USB port, step 6 will probably stop on low VBUS before the top level. That's the safety stop working: most PC ports can't supply the 1.2–1.3 A the top level needs.
 
-## Ring animation (star_rings)
+## Modes (star_modes)
 
 The firmware the star normally runs. It starts by itself at power-up, with or without a PC.
+
+| # | Mode | What you see | Cycle |
+|---|---|---|---|
+| 1 | Rings, gold | Each ring crossfades into the next, from the outer ring to the center, then 1 s dark | 13 s |
+| 2 | Radiate, gold | Like Rings, but from the center ring out to the outer ring | 13 s |
+| 3 | Breathe, gold | The whole star brightens and dims smoothly | 6 s |
+| 4 | Fill, gold | Rings light one by one from the center out and stay on. The full star holds 2 s, fades out over 2 s and stays dark 1 s. | 15 s |
+
+- **Switching:** press **B** (BOOT, next to the USB-C port) for the next mode; after mode 4 it goes back to mode 1.
+  - The current mode is saved in the XIAO's flash and comes back after unplugging.
+  - Don't hold B while plugging in USB or pressing RESET. That starts the XIAO's upload mode, and the star stays dark until you press RESET.
+- **Brightness:** Rings and Radiate light each ring at full color.
+  - Breathe and Fill light the whole star at up to 36% of the color, so every mode peaks at about 0.91 A estimated.
+- **Changing modes:** each line of the mode list at the top of `star_modes.ino` is one mode: effect, color, time and name.
+  - Add, remove or reorder lines, then compile and upload again.
+  - The colors sit just above the list, and the effect settings just below it.
+  - Two more building blocks are ready to add back with one line each: the Glow effect (the whole star lit steadily, about 0.91 A all the time) and the color white.
+  - A compile-time check rejects any mode that would go over the current cap.
+- **After an LED fault,** LED power stays off and the XIAO's user LED stays on until a reboot.
+
+**Serial**, which is optional: opening the Serial Monitor prints the mode list and the current state.
+
+| Command | What it does |
+|---|---|
+| `m <number>` | Switches to that mode, like pressing B until you get there. |
+| `x` | Blanks the LEDs and turns LED power off. |
+| `go` | Runs the power-on order and starts the current mode again. |
+| `?` | Prints the mode list and the state: VBUS now and the lowest VBUS in this mode. |
+
+## Ring animation (star_rings)
+
+The ring animation on its own. It's the same as modes 1 and 2 of `star_modes`, kept as a known-good version. It starts by itself at power-up, with or without a PC.
 
 - The rings light one at a time in gold, from the outer ring to the center.
   - Each ring crossfades into the next over 2 s.
