@@ -4,8 +4,8 @@
 Usage, from the Firmware folder:
     python tools/gen_led_map.py Test/star_power_test/led_map.h
 
-Before writing anything, the CSV is checked against Section 2 of
-star_hardware_prompt.md. Uses only the Python standard library.
+Before writing anything, the CSV is checked against the star board facts
+in CLAUDE.md ("Star board and LED map"). Uses only the Python standard library.
 """
 
 import argparse
@@ -23,7 +23,7 @@ COLUMNS = ["index", "ref", "ring", "point", "from_tip",
 
 LED_COUNT = 150
 
-# Section 2: (ring, LED count, first index, tip radius in mm, chain direction seen from the front)
+# CLAUDE.md ring table: (ring, LED count, first index, tip radius in mm, chain direction seen from the front)
 RINGS = [
     (1, 54, 0, 67.0, "CW"),
     (2, 42, 54, 53.0, "CCW"),
@@ -32,7 +32,7 @@ RINGS = [
     (5, 6, 144, 11.0, "CW"),
 ]
 
-# Point names in the order Section 2 lists them; this is also the C++ enum order.
+# Point names in the order CLAUDE.md lists them; this is also the C++ enum order.
 POINTS = ["top", "upper_right", "lower_right", "bottom", "lower_left", "upper_left"]
 POINT_ENUM = {
     "top": "kTop",
@@ -43,7 +43,7 @@ POINT_ENUM = {
     "upper_left": "kUpperLeft",
 }
 
-TIP_RADIUS_TOL_MM = 0.05   # e.g. ring 2 tips are 52.975 mm in the CSV, 53.0 mm in the brief's table
+TIP_RADIUS_TOL_MM = 0.05   # e.g. ring 2 tips are 52.975 mm in the CSV, 53.0 mm in CLAUDE.md's ring table
 R_TOL_MM = 0.01            # r_mm against hypot(x, y)
 ANGLE_TOL_DEG = 0.06       # angle_deg (1 decimal) against atan2(y, x)
 HOP_RANGE_MM = (7.0, 8.0)  # "about 7.5 mm" from a ring's last LED to the next ring's first
@@ -85,7 +85,7 @@ def angle_step(frm, to):
 
 
 def check(rows):
-    """Raise CheckError on the first mismatch with Section 2. Return the ring-to-ring hops in mm."""
+    """Raise CheckError on the first mismatch with the star board facts. Return the ring-to-ring hops in mm."""
     if len(rows) != LED_COUNT:
         raise CheckError(f"{len(rows)} rows, expected {LED_COUNT}")
 
@@ -207,7 +207,7 @@ def main():
         print(f"led_map.csv check FAILED: {e}", file=sys.stderr)
         return 1
 
-    print(f"{args.csv}: {len(rows)} LEDs, all Section 2 checks passed")
+    print(f"{args.csv}: {len(rows)} LEDs, all star board checks passed")
     for ring, count, first, tip_r, direction in RINGS:
         print(f"  ring {ring}: indexes {first:3d}-{first + count - 1:3d}, {count:2d} LEDs, "
               f"tips at {tip_r:4.1f} mm, {'clockwise' if direction == 'CW' else 'counter-clockwise'}")

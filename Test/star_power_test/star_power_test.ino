@@ -1,6 +1,6 @@
-// star_power_test.ino: Christmas Star Task 1, the power-on test (star_hardware_prompt.md, Section 7).
+// star_power_test.ino: Christmas Star Task 1, the power-on test (test steps in CLAUDE.md).
 // Runs test steps 1-6 one at a time from the Serial Monitor (115200 baud, line ending "New Line").
-// All LED output goes through star_hw, which enforces the Section 6 rules.
+// All LED output goes through star_hw, which enforces the firmware rules.
 //
 // Board: XIAO_ESP32S3 (esp32 core 3.3.10), USB CDC On Boot: Enabled. Library: FastLED 3.10.3.
 // led_map.h is generated from led_map.csv: python tools/gen_led_map.py Test/star_power_test/led_map.h
@@ -87,7 +87,7 @@ void userLed(bool on) {
   digitalWrite(star::kPinUserLed, on ? LOW : HIGH);  // active low
 }
 
-// Backwards, the star shorts 5 V to ground and U1 faults at power-on (Section 4).
+// Backwards, the star shorts 5 V to ground and U1 faults at power-on.
 void printOrientationHint() {
   Serial.println("First check the star isn't backwards: its LEDs must face away from the XIAO.");
 }
@@ -277,7 +277,7 @@ void enterStep4() {
   Serial.println("=== STEP 4: chain walk ===");
   if (!ensurePower()) return;
   Serial.println("One dim white LED steps from index 0 to 149 every 250 ms, then starts again.");
-  Serial.println("Check it follows the rings as in Section 2, and note the first LED that stays dark.");
+  Serial.println("Check it snakes inward ring by ring from the bottom tip, and note the first LED that stays dark.");
   Serial.println("p pause/resume | + / - move one LED | g <index> jump | n next step");
   gStep = Step::S4;
   gWalkIdx = 0;

@@ -1,211 +1,110 @@
 # Christmas Star firmware
 
-Arduino firmware for Kedi's Christmas Star. The star is a board with 150 RGB LEDs in five nested star-shaped rings. It stands upright in a round base that holds a Seeed XIAO ESP32-S3. The base switches and current-limits the LED power, sends the LED data and measures the USB voltage. Power and the serial port both come through the XIAO's USB-C port; there is no other power input.
+Arduino firmware for Kedi's Christmas Star: a six-point star board, 150 mm tip to tip, with 150 RGB LEDs in five nested star-shaped rings. The star stands upright in a round base that holds a Seeed XIAO ESP32-S3. The XIAO's USB-C port powers everything and is also its serial port. The base switches the LED power on and off, limits its current and measures the USB voltage.
 
-The full hardware description is in [star_hardware_prompt.md](star_hardware_prompt.md), the hardware brief. This README covers what you need to build, flash and run the firmware safely.
+**Schematic and PCB layout:** link coming soon.
 
-## Status (December 7, 2026)
+## The two sketches
 
-- **Power test** ([Test/star_power_test](Test/star_power_test/)): steps 1 and 2 passed on the real boards. VBUS and LED_FAULT read correctly, and LED power switches on without a fault. Steps 3–6 were skipped.
-- **Ring animation** ([star_rings](star_rings/)): runs on the star.
-  - Its first run confirmed what steps 3–5 would have checked: the gold shows correctly (GRB color order), every LED in each ring lights, and the rings go from the outside in.
-  - On a PC's USB port, VBUS dipped from 5.00 V to 4.66 V at the brightest moment (about 0.91 A estimated), and the XIAO stayed only warm.
-  - Current draw and heat near the cap (step 6) remain unmeasured.
-- **Modes** ([star_modes](star_modes/)): four gold modes switched with the XIAO's B button. This four-mode version hasn't been uploaded yet.
+Each folder is a separate Arduino sketch. The XIAO runs whichever one you uploaded last.
 
-## Before you plug anything in
+| Sketch | What it is | Use it for |
+|---|---|---|
+| [star_modes](star_modes/) | The star's firmware: seven light modes, switched with the XIAO's B button. | Everyday use. |
+| [Test/star_power_test](Test/star_power_test/) | A step-by-step hardware test, run from the Serial Monitor. | Checking newly built boards. |
 
-- The star goes into the two 3-pin sockets in the middle of the base with its **LEDs facing away from the XIAO**. Its front header (5V, 5V, DATA) then sits in J1, the row farther from the XIAO.
-- Backwards, the star shorts 5 V to ground. U1 limits the current and the firmware switches LED power off within about 20 ms, but don't run it that way.
-- Unplug USB before you plug in or remove the star.
+### The modes in star_modes
 
-## Hardware at a glance
+| # | Mode | What you see |
+|---|---|---|
+| 1 | Fill, gold | The rings light one by one from the center out and stay on. The full star holds 2 s, fades out and starts over. |
+| 2 | Radiate, gold | One ring at a time, each crossfading into the next, from the center ring out to the outer ring. |
+| 3 | Rings, gold | The same, from the outer ring in to the center. |
+| 4 | Breathe, gold | The whole star slowly brightens and dims, once every 6 s. |
+| 5 | Glow, gold | Every LED on, steady. |
+| 6 | Glow, white | Every LED on, steady, in white. |
+| 7 | Snow, white | Flakes drift down and pile up in the bottom point. The full pile holds 5 s, melts, and the snow starts over. |
 
-| Part | Details |
+## What you need
+
+- The assembled star and base boards, and a USB-C data cable.
+- A 5 V / 3 A USB-C charger for everyday use. A PC's USB port ran the star in testing, but its voltage sagged at the brightest moments, and a weaker port may not keep up.
+- Arduino IDE 2.x with:
+  - the board package **esp32 by Espressif Systems**, version **3.3.10**
+  - the library **FastLED**, version **3.10.3**
+
+The code relies on details of these two exact versions, so check before updating either one.
+
+## Getting started
+
+1. **Plug in the star.** With USB unplugged, push the star into the two 3-pin sockets in the middle of the base with its **LEDs facing away from the XIAO**.
+   - Backwards, the star shorts 5 V to ground. The base limits the current and the firmware switches LED power off within about 20 ms, but don't run it that way.
+   - Always unplug USB before you plug in or remove the star.
+2. **Upload.** Connect the XIAO to your PC. In the Arduino IDE, open `star_modes/star_modes.ino`, choose the board **XIAO_ESP32S3** (keep its default options) and the XIAO's port, then click Upload.
+   - The first compile takes a few minutes, because FastLED is large.
+   - If the upload fails or the port disappears: hold BOOT, tap RESET, release BOOT, then upload again.
+3. **Done.** From now on the star lights up by itself whenever it gets power, with or without a PC, so you can move it to the charger.
+
+Or from the command line, in this folder:
+
+```sh
+arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32S3 star_modes
+arduino-cli board list          # shows the XIAO's port, for example COM5
+arduino-cli upload -p COM5 --fqbn esp32:esp32:XIAO_ESP32S3 star_modes
+```
+
+For the hardware test, put `Test/star_power_test` in place of `star_modes`.
+
+## Using the star
+
+- **Change mode:** press **B** (the BOOT button next to the USB-C port). After mode 7 it goes back to mode 1. The star remembers its mode when unplugged.
+- Don't hold B while plugging in USB or pressing RESET. That puts the XIAO in upload mode, and the star stays dark until you press RESET.
+- **If the LEDs go dark and the XIAO's user LED stays on,** the base detected an LED power fault, most likely because the star is in backwards. LED power stays off until you unplug USB or press RESET.
+- **Serial Monitor** (optional): 115200 baud, line ending "New Line".
+  - `?` lists the modes and shows the USB voltage, now and its lowest in this mode.
+  - `m <number>` jumps to a mode.
+  - `x` turns the LEDs off, and `go` turns them back on.
+
+## Changing the look
+
+The mode list sits near the top of `star_modes.ino`, one line per mode: effect, color, time and name. Add, remove or reorder lines, then upload again. The colors are just above the list, and the effect settings just below it.
+
+A compile-time check rejects settings that would go over the LED current cap, and the firmware scales down any frame that still would.
+
+## Power and safety
+
+- The firmware keeps the LEDs at or under about 1.155 A, below the base's own current limit (1.35 A at the lowest). Don't raise this cap without measuring.
+- At the cap, the whole star draws about 1.2–1.3 A from USB.
+- All LED current runs through a thin trace on the XIAO. Its heat near the cap hasn't been measured yet, so after running a Glow mode for a while, check that the XIAO is only warm.
+
+## Testing new boards (Test/star_power_test)
+
+Before the first USB connection:
+
+1. Look for solder bridges on the socket pins and on U1, the small 6-pin chip under the XIAO (lift the XIAO out of its sockets to see it).
+2. With no USB and the star out, measure 5V to GND at the base sockets, the XIAO's 5V pin and the star's header pins. There must be no short. A reading that creeps up at first is just the capacitors charging.
+
+Then upload `Test/star_power_test`, open the Serial Monitor and type the steps in order. Nothing lights until you start a step.
+
+| Type | Step |
 |---|---|
-| LEDs | 150 × XINGLIGHT XL-3528RGBW-2812B: WS2812B-style, RGB only (no white chip despite the name), GRB byte order. 12 mA per color at full; about 0.5 mA each when dark. |
-| Rings | Ring 1 (outer): 54 LEDs, indexes 0–53. Ring 2: 42, 54–95. Ring 3: 30, 96–125. Ring 4: 18, 126–143. Ring 5 (center): 6, 144–149. |
-| Data chain | Index 0 (LED1) is the bottom tip of ring 1, next to the stem. The chain goes around each ring from its bottom tip, alternating clockwise and counter-clockwise, and moves inward ring by ring. |
-| LED power switch | U1, TI TPS2553. Current limit about 1.35–1.52 A. LED_FAULT goes LOW on overcurrent (after 3–11 ms), overtemperature or reverse voltage. |
+| `1` | With the star out: the XIAO's user LED blinks, and the USB voltage and the fault signal (expect HIGH) print every second. |
+| `2` | Unplug USB, plug the star in, reconnect and type `2`. LED power turns on, and the fault signal must stay HIGH. |
+| `3` | The first LED shows red, then green, then blue. |
+| `4` | One LED walks the chain from 0 to 149. A break in the chain darkens every LED after it, so note the first dark one. |
+| `5` | Each ring alone. Expect 54, 42, 30, 18 and 6 LEDs. |
+| `6` | All LEDs white, one level brighter at each `n`, up to the cap. It stops by itself on a fault or if the USB voltage drops below 4.60 V, which most PC ports will cause before the top level. |
 
-| Signal | XIAO pin | GPIO | Use |
-|---|---|---|---|
-| LED_DATA | D10 | 9 | LED data out |
-| LED_EN | D9 | 8 | HIGH turns LED power on (100 kΩ pull-down on the base) |
-| VBUS_SENSE | D8 | 7 | VBUS / 2, read as calibrated millivolts |
-| LED_FAULT | D0 | 1 | LOW means a U1 fault (10 kΩ pull-up on the base) |
-| User LED | on the XIAO | 21 | Active low |
+`n` goes to the next part or step, `x` turns the LEDs and LED power off, `reboot` restarts the XIAO and `?` prints help. The Serial Monitor only takes commands, so write down what you see somewhere else.
 
-## Safety rules for every sketch
-
-These come from Section 6 of the brief.
-
-1. **Current cap.** The sum of R + G + B over all 150 LEDs must stay at or under 22,950. That's about 1.155 A, using the estimate 75 + 12 × sum / 255 mA. Don't raise it without Kedi's approval and a measurement.
-2. **Power-on order.** LED_EN and LED_DATA LOW, then LED_EN HIGH, wait 50 ms, send an all-off frame, then start effects.
-3. **Power-off order.** Send an all-off frame, then set LED_EN LOW. Keep LED_DATA LOW whenever LED_EN is LOW.
-4. **Fault.** When LED_FAULT goes LOW, blank the LEDs, set LED_EN LOW, report it over serial and don't retry. LED power stays off until a reboot.
-
-`star_hw.h` / `star_hw.cpp` (namespace `star`) implement all four. Use them instead of calling FastLED directly:
-
-- Call `star::begin()` first in `setup()`.
-- Turn LED power on and off with `star::ledPowerOn()` and `star::ledPowerOff()`.
-- Write colors into `star::leds[]`, then call `star::sendFrame()`. It does three things:
-  - waits for the previous frame to finish
-  - refuses to send while LED power is off or after a fault
-  - scales down any frame that's over the cap
-- Call `star::serviceFault()` on every pass through `loop()`.
-- `star::readVbusMv()` returns VBUS in millivolts.
-
-These break the rules without any warning:
-
-- `FastLED.show()`, `FastLED.showColor()`, `FastLED.clear(true)` and `FastLED.delay()` send frames directly, skipping the cap and the power check.
-- FastLED's global brightness and dithering change the values sent, so the cap check, which sums `leds[]`, would be wrong. Leave brightness at 255 and dithering off.
-- Calling `pinMode()` on GPIO9 after the first frame silently disconnects FastLED from the pin on esp32 core 3.x.
-- FastLED's built-in power limiter assumes different LED currents (16/11/15 mA per color), so it isn't used.
-
-## Folder layout
+## Files
 
 | Path | Contents |
 |---|---|
-| `star_hardware_prompt.md` | The hardware brief: LED geometry, electrical facts, pin map, firmware rules, test steps and tasks. |
+| `star_modes/`, `Test/star_power_test/` | The two sketches. Each holds its own copy of `star_hw.h` / `star_hw.cpp`, the safety layer every LED frame goes through, and of `led_map.h`. |
 | `led_map.csv` | Ring, star point, position and chain index of every LED. |
-| `tools/gen_led_map.py` | Checks `led_map.csv` against the brief and generates `led_map.h` for a sketch. |
-| `Test/star_power_test/` | The power-on test sketch (Task 1). |
-| `star_rings/` | The ring animation on its own (Task 2), kept as a known-good version. |
-| `star_modes/` | The firmware the star normally runs: four modes, switched with the B button. |
-| `MCU Xiao ESP32/` | XIAO ESP32-S3 datasheet. |
-| `CLAUDE.md` | Working notes for Claude Code, the AI assistant used on this project. |
-| `..\Hardware\` | Board design files: the JLCPCB order files (Gerbers, BOMs, pick-and-place), the EasyEDA project backup, a schematic picture and enclosure STEP models. |
+| `tools/gen_led_map.py` | Checks `led_map.csv` and generates a sketch's `led_map.h`, for example `python tools/gen_led_map.py star_modes/led_map.h`. Never edit `led_map.h` by hand. |
+| `MCU Xiao ESP32/` | The XIAO ESP32-S3 datasheet. |
+| `CLAUDE.md` | Developer notes: hardware facts, pin map, firmware safety rules and how the code is organized. Written for Claude Code, the AI assistant used on this project, but readable by anyone. |
 
-## Setup
-
-- Arduino IDE 2.x, or arduino-cli.
-- Board package "esp32 by Espressif Systems" **3.3.10** and board **XIAO_ESP32S3** (FQBN `esp32:esp32:XIAO_ESP32S3`).
-  - Leave the board options at their defaults: "USB CDC On Boot" Enabled and "USB Mode" USB-OTG (TinyUSB).
-  - In that mode, serial output is dropped while no Serial Monitor has the port open, so a closed monitor never slows a sketch down.
-- Library **FastLED 3.10.3**.
-- Python 3 for the LED map generator, standard library only.
-
-`star_hw.cpp` relies on details of FastLED 3.10.3's ESP32-S3 driver on core 3.3.10. Before updating either one, check those details again.
-
-## Build, upload and serial
-
-In the Arduino IDE: open the `.ino` file, choose board XIAO_ESP32S3 and the XIAO's port, then Upload.
-
-With arduino-cli, run these from this folder. On Windows, the IDE ships a copy at `C:\Program Files\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe`.
-
-```sh
-arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32S3 --warnings all Test/star_power_test
-arduino-cli board list                      # find the XIAO's port, for example COM5
-arduino-cli upload -p COM5 --fqbn esp32:esp32:XIAO_ESP32S3 Test/star_power_test
-arduino-cli monitor -p COM5 --config baudrate=115200
-```
-
-- For the other sketches, use `star_modes` or `star_rings` in place of `Test/star_power_test`.
-- The first compile takes a few minutes because FastLED is large.
-- Warnings from FastLED and the ESP-IDF headers are expected. Warnings from this project's files are not.
-- If an upload fails or the port disappears: hold BOOT, tap RESET, release BOOT, then upload again.
-- Serial Monitor settings: 115200 baud, line ending "New Line".
-
-## LED map
-
-`led_map.h` is generated from `led_map.csv`. Never edit it, and never type LED coordinates or ring ranges by hand.
-
-```sh
-python tools/gen_led_map.py Test/star_power_test/led_map.h
-python tools/gen_led_map.py star_rings/led_map.h
-python tools/gen_led_map.py star_modes/led_map.h
-```
-
-The script checks the CSV against Section 2 of the brief and stops at the first mismatch. It checks ring sizes and start indexes, ring directions, tip radii and LED spacing.
-
-Arduino only compiles files inside the sketch's own folder, so every sketch keeps its own copy of `led_map.h` and of `star_hw.h` / `star_hw.cpp`.
-- After changing the CSV, regenerate each sketch's copy.
-- After changing `star_hw`, update every copy.
-
-## Power test (Test/star_power_test)
-
-Runs the brief's Section 7 test steps one at a time from the Serial Monitor. Nothing lights until you start a step.
-
-| Command | What it does |
-|---|---|
-| `1` | Star out of the base: blinks the XIAO's user LED and prints VBUS and LED_FAULT every second, with LED power off. |
-| `2` | Star in: runs the power-on order and checks that LED_FAULT stays HIGH for 2 s. |
-| `3` | LED1 shows dim red, then green, then blue. A wrong color means the color order isn't GRB. |
-| `4` | One dim LED walks the chain from index 0 to 149. Also: `p` pauses, `+` / `-` moves one LED, `g <index>` jumps. |
-| `5` | Each ring alone, dim. Expect 54, 42, 30, 18 and 6 LEDs. |
-| `6` | All LEDs white, one level per `n`, up to the cap: about 75, 244, 499, 753, 1007 and 1155 mA. Stops by itself on a fault or if VBUS reads below 4.60 V. |
-| `n` | Next part, or the next step. |
-| `x` | Blanks the LEDs and turns LED power off. |
-| `reboot` | Restarts the XIAO, which also clears a latched fault. |
-| `?` | Help and the current state. |
-
-- Run `1` with the star out. Then unplug USB, plug in the star, reconnect and type `2`. From there, `n` runs the remaining steps in order.
-- The Serial Monitor only takes commands. Write down what you see (colors, dark LEDs, ring counts) somewhere else.
-- Typing a step number jumps straight to that step and skips the rest of the current one.
-- On a PC's USB port, step 6 will probably stop on low VBUS before the top level. That's the safety stop working: most PC ports can't supply the 1.2–1.3 A the top level needs.
-
-## Modes (star_modes)
-
-The firmware the star normally runs. It starts by itself at power-up, with or without a PC.
-
-| # | Mode | What you see | Cycle |
-|---|---|---|---|
-| 1 | Rings, gold | Each ring crossfades into the next, from the outer ring to the center, then 1 s dark | 13 s |
-| 2 | Radiate, gold | Like Rings, but from the center ring out to the outer ring | 13 s |
-| 3 | Breathe, gold | The whole star brightens and dims smoothly | 6 s |
-| 4 | Fill, gold | Rings light one by one from the center out and stay on. The full star holds 2 s, fades out over 2 s and stays dark 1 s. | 15 s |
-
-- **Switching:** press **B** (BOOT, next to the USB-C port) for the next mode; after mode 4 it goes back to mode 1.
-  - The current mode is saved in the XIAO's flash and comes back after unplugging.
-  - Don't hold B while plugging in USB or pressing RESET. That starts the XIAO's upload mode, and the star stays dark until you press RESET.
-- **Brightness:** Rings and Radiate light each ring at full color.
-  - Breathe and Fill light the whole star at up to 36% of the color, so every mode peaks at about 0.91 A estimated.
-- **Changing modes:** each line of the mode list at the top of `star_modes.ino` is one mode: effect, color, time and name.
-  - Add, remove or reorder lines, then compile and upload again.
-  - The colors sit just above the list, and the effect settings just below it.
-  - Two more building blocks are ready to add back with one line each: the Glow effect (the whole star lit steadily, about 0.91 A all the time) and the color white.
-  - A compile-time check rejects any mode that would go over the current cap.
-- **After an LED fault,** LED power stays off and the XIAO's user LED stays on until a reboot.
-
-**Serial**, which is optional: opening the Serial Monitor prints the mode list and the current state.
-
-| Command | What it does |
-|---|---|
-| `m <number>` | Switches to that mode, like pressing B until you get there. |
-| `x` | Blanks the LEDs and turns LED power off. |
-| `go` | Runs the power-on order and starts the current mode again. |
-| `?` | Prints the mode list and the state: VBUS now and the lowest VBUS in this mode. |
-
-## Ring animation (star_rings)
-
-The ring animation on its own. It's the same as modes 1 and 2 of `star_modes`, kept as a known-good version. It starts by itself at power-up, with or without a PC.
-
-- The rings light one at a time in gold, from the outer ring to the center.
-  - Each ring crossfades into the next over 2 s.
-  - After the center ring fades out, the star stays dark for 1 s, then the sweep starts again.
-  - One sweep takes 13 s.
-- Fades follow a gamma curve (2.2), so they look even to the eye.
-- The brightest moment is the outer ring at full gold, about 0.91 A estimated. Over a whole sweep it averages about 0.3 A.
-- After an LED fault, LED power stays off and the XIAO's user LED stays on until a reboot.
-
-**Changing the look.** Edit the constants at the top of `star_rings.ino`, then compile and upload again. The constants are color, brightness, fade, hold, pause, gamma and frame rate. The color has two ready-made lines, gold and white: keep one active and comment out the other. A compile-time check rejects any setting that would put the brightest frame over the current cap.
-
-**Serial**, which is optional:
-- Opening the Serial Monitor prints the settings and the current state.
-- After that, one line per sweep shows VBUS while the star is dark, the lowest VBUS during the sweep, and LED_FAULT.
-
-| Command | What it does |
-|---|---|
-| `x` | Blanks the LEDs and turns LED power off. |
-| `go` | Runs the power-on order and starts again from the outer ring. |
-| `?` | Prints the settings and state. |
-
-## Power and heat
-
-- At the cap, the LEDs draw 1.155 A and the whole board about 1.2–1.3 A from USB.
-- A 5 V / 3 A USB-C charger is the intended supply. A laptop port (about 0.5–0.9 A) needs much lower brightness.
-- The firmware can't tell what the supply can deliver. A sagging VBUS is the only warning, so the sketches print it.
-- All LED current runs through a thin trace on the XIAO itself.
-  - At 1.155 A it warms by about 8 °C with 1 oz copper, or 27 °C with 0.5 oz. Seeed doesn't publish which.
-  - This hasn't been measured yet.
+New effects go in star_modes. Every frame must go through `star::sendFrame()`, because calling `FastLED.show()` directly skips the current cap. CLAUDE.md lists the rules.
