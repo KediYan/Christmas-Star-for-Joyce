@@ -1,110 +1,161 @@
-# Christmas Star firmware
+# 婷婷喜乐圣诞星 Christmas Star of Joy
 
-Arduino firmware for Kedi's Christmas Star: a six-point star board, 150 mm tip to tip, with 150 RGB LEDs in five nested star-shaped rings. The star stands upright in a round base that holds a Seeed XIAO ESP32-S3. The XIAO's USB-C port powers everything and is also its serial port. The base switches the LED power on and off, limits its current and measures the USB voltage.
+为 **Joyce** 制作的开源圣诞星 🎄
 
-**Schematic and PCB layout:** link coming soon.
+## 项目概览
 
-## The two sketches
+- **星体：** 六角星 PCB，尖到尖 150 mm，150 颗 RGB 可寻址灯珠排成 5 圈嵌套的星形
+- **底座：** 70 mm 圆形 PCB，装一块 Seeed XIAO ESP32-S3；底座负责开关 LED 电源、限流，并测量 USB 电压
+- **外壳：** 3D 打印，共 4 件
+- **供电：** XIAO 的 USB-C 口给整颗星供电，同时也是它的串口
 
-Each folder is a separate Arduino sketch. The XIAO runs whichever one you uploaded last.
+## 视频教程（Bilibili）
 
-| Sketch | What it is | Use it for |
+视频中的「圣诞幸运星」即本项目。
+
+- [组装教程](https://www.bilibili.com/video/BV1a3SAzKEwz/)（3:13）
+- [模式切换](https://www.bilibili.com/video/BV1X3SAzKEjd/)（0:45）
+
+## 开源资料
+
+| 内容 | 位置 |
+| --- | --- |
+| 固件 | [本仓库](https://github.com/KediYan/Christmas-Star-for-Joyce)，见下文「两个程序」 |
+| 3D 打印外壳 | [enclosure](enclosure/) 文件夹（4 个 STEP 文件） |
+| 原理图和 PCB | 链接待定 |
+
+## 材料清单
+
+| 零件 | 数量 | 备注 |
+| --- | :---: | --- |
+| 圣诞星 PCB | 1 | 150 mm |
+| PCB 底座 | 1 | 70 mm 圆形 |
+| XIAO ESP32-S3 | 1 | 主控（MCU） |
+| 3D 打印外壳 | 4 | 底座壳、顶盖壳、星星夹（前）、星星夹（后） |
+| M3 × 20 mm 螺丝 | 7 | 螺丝头直径 ≤ 6 mm、高 ≤ 3 mm |
+| M3 螺母 | 7 | 六角 |
+
+## 实物图
+
+| 圣诞星 PCB | PCB 底座 + XIAO ESP32-S3 |
+| :---: | :---: |
+| ![圣诞星 PCB](images/photo-star-pcb.png) | ![PCB 底座和 XIAO ESP32-S3](images/photo-base-pcb-xiao.png) |
+| **3D 打印外壳（白色）** | **7 × M3×20 螺丝 + 7 × M3 螺母** |
+| ![3D 打印外壳](images/photo-enclosure.png) | ![螺丝和螺母](images/photo-screws-nuts.png) |
+
+## CAD 渲染图
+
+| 星星夹（前） | 星星夹（后） |
+| :---: | :---: |
+| ![星星夹前](images/Base_Enclosure_v1_Collar_Front.png) | ![星星夹后](images/Base_Enclosure_v1_Collar_Back.png) |
+| **底座壳** | **顶盖壳** |
+| ![底座壳](images/Base_Enclosure_v1_Cup.png) | ![顶盖壳](images/Base_Enclosure_v1_Lid.png) |
+
+## 两个程序
+
+每个文件夹都是一个独立的 Arduino 程序（sketch）。XIAO 运行的是你最后上传的那一个。
+
+| 程序 | 是什么 | 用途 |
 |---|---|---|
-| [star_modes](star_modes/) | The star's firmware: seven light modes, switched with the XIAO's B button. | Everyday use. |
-| [Test/star_power_test](Test/star_power_test/) | A step-by-step hardware test, run from the Serial Monitor. | Checking newly built boards. |
+| [star_modes](star_modes/) | 星星的固件：7 种灯效，用 XIAO 上的 B 键切换。 | 日常使用。 |
+| [Test/star_power_test](Test/star_power_test/) | 分步硬件测试，在串口监视器里操作。 | 检查新焊好的板子。 |
 
-### The modes in star_modes
+### star_modes 的灯效
 
-| # | Mode | What you see |
+模式名称和串口里显示的一致，保留英文。
+
+| # | 模式 | 效果 |
 |---|---|---|
-| 1 | Fill, gold | The rings light one by one from the center out and stay on. The full star holds 2 s, fades out and starts over. |
-| 2 | Radiate, gold | One ring at a time, each crossfading into the next, from the center ring out to the outer ring. |
-| 3 | Rings, gold | The same, from the outer ring in to the center. |
-| 4 | Breathe, gold | The whole star slowly brightens and dims, once every 6 s. |
-| 5 | Glow, gold | Every LED on, steady. |
-| 6 | Glow, white | Every LED on, steady, in white. |
-| 7 | Snow, white | Flakes drift down and pile up in the bottom point. The full pile holds 5 s, melts, and the snow starts over. |
+| 1 | Fill, gold（填充，金色） | 各圈从中心往外逐一点亮并保持。整颗星亮满后停 2 秒，淡出，然后重新开始。 |
+| 2 | Radiate, gold（放射，金色） | 一次亮一圈，每圈渐变过渡到下一圈，从中心圈一直到最外圈。 |
+| 3 | Rings, gold（光环，金色） | 和上一个一样，但方向相反：从最外圈到中心。 |
+| 4 | Breathe, gold（呼吸，金色） | 整颗星慢慢变亮再变暗，每 6 秒一次。 |
+| 5 | Glow, gold（常亮，金色） | 所有灯珠常亮。 |
+| 6 | Glow, white（常亮，白色） | 所有灯珠常亮，白色。 |
+| 7 | Snow, white（飘雪，白色） | 雪花往下飘，堆在最下面的星角里。堆满后停 5 秒，融化，然后重新下雪。 |
 
-## What you need
+## 需要准备
 
-- The assembled star and base boards, and a USB-C data cable.
-- A 5 V / 3 A USB-C charger for everyday use. A PC's USB port ran the star in testing, but its voltage sagged at the brightest moments, and a weaker port may not keep up.
-- Arduino IDE 2.x with:
-  - the board package **esp32 by Espressif Systems**, version **3.3.10**
-  - the library **FastLED**, version **3.10.3**
+- 组装好的星星板和底座板，以及一根 USB-C 数据线。
+- 日常使用：一个 5 V / 3 A 的 USB-C 充电器。测试时用电脑的 USB 口也能带动星星，但在最亮的时候电压会下降；输出更弱的 USB 口可能带不动。
+- Arduino IDE 2.x，并安装：
+  - 开发板包 **esp32 by Espressif Systems**，版本 **3.3.10**
+  - 库 **FastLED**，版本 **3.10.3**
 
-The code relies on details of these two exact versions, so check before updating either one.
+代码依赖这两个确切版本的细节，升级其中任何一个之前请先确认。
 
-## Getting started
+## 上手步骤
 
-1. **Plug in the star.** With USB unplugged, push the star into the two 3-pin sockets in the middle of the base with its **LEDs facing away from the XIAO**.
-   - Backwards, the star shorts 5 V to ground. The base limits the current and the firmware switches LED power off within about 20 ms, but don't run it that way.
-   - Always unplug USB before you plug in or remove the star.
-2. **Upload.** Connect the XIAO to your PC. In the Arduino IDE, open `star_modes/star_modes.ino`, choose the board **XIAO_ESP32S3** (keep its default options) and the XIAO's port, then click Upload.
-   - The first compile takes a few minutes, because FastLED is large.
-   - If the upload fails or the port disappears: hold BOOT, tap RESET, release BOOT, then upload again.
-3. **Done.** From now on the star lights up by itself whenever it gets power, with or without a PC, so you can move it to the charger.
+1. **插上星星。** 先拔掉 USB，再把星星插进底座中间的两个 3 针插座，**灯珠一面背对 XIAO**。
+   - 插反的话，星星会把 5 V 和地短路。底座会限流，固件也会在约 20 ms 内关掉 LED 电源，但不要这样用。
+   - 插拔星星之前，一定先拔掉 USB。
+2. **上传。** 把 XIAO 连到电脑。在 Arduino IDE 里打开 `star_modes/star_modes.ino`，开发板选 **XIAO_ESP32S3**（选项保持默认），再选 XIAO 的端口，然后点「上传」。
+   - 第一次编译要几分钟，因为 FastLED 很大。
+   - 如果上传失败或端口消失：按住 BOOT，点一下 RESET，松开 BOOT，再上传一次。
+3. **完成。** 之后只要通电，星星就会自己亮起来，接不接电脑都一样，所以可以把它换到充电器上用。
 
-Or from the command line, in this folder:
+也可以在本文件夹里用命令行：
 
 ```sh
 arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32S3 star_modes
-arduino-cli board list          # shows the XIAO's port, for example COM5
+arduino-cli board list          # 显示 XIAO 的端口，例如 COM5
 arduino-cli upload -p COM5 --fqbn esp32:esp32:XIAO_ESP32S3 star_modes
 ```
 
-For the hardware test, put `Test/star_power_test` in place of `star_modes`.
+做硬件测试时，把 `star_modes` 换成 `Test/star_power_test`。
 
-## Using the star
+## 使用方法
 
-- **Change mode:** press **B** (the BOOT button next to the USB-C port). After mode 7 it goes back to mode 1. The star remembers its mode when unplugged.
-- Don't hold B while plugging in USB or pressing RESET. That puts the XIAO in upload mode, and the star stays dark until you press RESET.
-- **If the LEDs go dark and the XIAO's user LED stays on,** the base detected an LED power fault, most likely because the star is in backwards. LED power stays off until you unplug USB or press RESET.
-- **Serial Monitor** (optional): 115200 baud, line ending "New Line".
-  - `?` lists the modes and shows the USB voltage, now and its lowest in this mode.
-  - `m <number>` jumps to a mode.
-  - `x` turns the LEDs off, and `go` turns them back on.
+- **切换模式：** 按 **B** 键（USB-C 口旁边的 BOOT 键）。模式 7 之后回到模式 1。拔掉电源后，星星会记住当前模式。
+- 插 USB 或按 RESET 时不要按住 B。那样 XIAO 会进入上传模式，星星会一直不亮，直到你按 RESET。
+- **如果灯珠全灭、XIAO 的用户指示灯常亮：** 说明底座检测到了 LED 电源故障，最可能是星星插反了。LED 电源会一直关着，直到你拔掉 USB 或按 RESET。
+- **串口监视器**（可选）：波特率 115200，行尾选「New Line」。
+  - `?` 列出所有模式，并显示 USB 电压：当前值和本模式下的最低值。
+  - `m <编号>` 跳到指定模式。
+  - `x` 关掉灯珠，`go` 重新打开。
 
-## Changing the look
+## 修改灯效
 
-The mode list sits near the top of `star_modes.ino`, one line per mode: effect, color, time and name. Add, remove or reorder lines, then upload again. The colors are just above the list, and the effect settings just below it.
+模式列表在 `star_modes.ino` 靠前的位置，一行一个模式：效果、颜色、时间和名称。增加、删除或调整这些行的顺序，然后重新上传即可。颜色定义在列表上方，效果参数在列表下方。
 
-A compile-time check rejects settings that would go over the LED current cap, and the firmware scales down any frame that still would.
+编译时会做检查：会超过 LED 电流上限的设置无法通过编译；运行时如果某一帧仍会超限，固件会把它按比例调暗。
 
-## Power and safety
+## 电源与安全
 
-- The firmware keeps the LEDs at or under about 1.155 A, below the base's own current limit (1.35 A at the lowest). Don't raise this cap without measuring.
-- At the cap, the whole star draws about 1.2–1.3 A from USB.
-- All LED current runs through a thin trace on the XIAO. Its heat near the cap hasn't been measured yet, so after running a Glow mode for a while, check that the XIAO is only warm.
+- 固件把灯珠的电流控制在约 1.155 A 以内，低于底座自身的限流值（最低 1.35 A）。没有实测之前，不要调高这个上限。
+- 在上限时，整颗星从 USB 取电约 1.2–1.3 A。
+- 所有 LED 电流都经过 XIAO 上的一条细走线。接近上限时它的发热还没测过，所以用常亮（Glow）模式跑一段时间后，摸一下 XIAO，确认只是温热。
 
-## Testing new boards (Test/star_power_test)
+## 测试新板子（Test/star_power_test）
 
-Before the first USB connection:
+第一次插 USB 之前：
 
-1. Look for solder bridges on the socket pins and on U1, the small 6-pin chip under the XIAO (lift the XIAO out of its sockets to see it).
-2. With no USB and the star out, measure 5V to GND at the base sockets, the XIAO's 5V pin and the star's header pins. There must be no short. A reading that creeps up at first is just the capacitors charging.
+1. 检查插座引脚和 U1 上有没有连锡。U1 是 XIAO 下面那颗 6 脚小芯片，把 XIAO 从插座上拔下来才能看到。
+2. 不插 USB、不插星星，在底座插座、XIAO 的 5V 引脚和星星的排针上量 5V 对 GND，不能短路。读数一开始慢慢上升是正常的，那只是电容在充电。
 
-Then upload `Test/star_power_test`, open the Serial Monitor and type the steps in order. Nothing lights until you start a step.
+然后上传 `Test/star_power_test`，打开串口监视器，按顺序输入各步骤。在你开始某一步之前，什么都不会亮。
 
-| Type | Step |
+| 输入 | 步骤 |
 |---|---|
-| `1` | With the star out: the XIAO's user LED blinks, and the USB voltage and the fault signal (expect HIGH) print every second. |
-| `2` | Unplug USB, plug the star in, reconnect and type `2`. LED power turns on, and the fault signal must stay HIGH. |
-| `3` | The first LED shows red, then green, then blue. |
-| `4` | One LED walks the chain from 0 to 149. A break in the chain darkens every LED after it, so note the first dark one. |
-| `5` | Each ring alone. Expect 54, 42, 30, 18 and 6 LEDs. |
-| `6` | All LEDs white, one level brighter at each `n`, up to the cap. It stops by itself on a fault or if the USB voltage drops below 4.60 V, which most PC ports will cause before the top level. |
+| `1` | 不插星星：XIAO 的用户指示灯闪烁，每秒打印一次 USB 电压和故障信号（应为 HIGH）。 |
+| `2` | 拔掉 USB，插上星星，重新连上后输入 `2`。LED 电源打开，故障信号必须保持 HIGH。 |
+| `3` | 第一颗灯珠依次显示红、绿、蓝。 |
+| `4` | 一颗灯珠沿着灯链从 0 走到 149。灯链断开的话，断点之后的灯珠都不亮，记下第一颗不亮的。 |
+| `5` | 每一圈单独点亮。各圈应为 54、42、30、18 和 6 颗。 |
+| `6` | 所有灯珠亮白色，每输入一次 `n` 亮一级，直到上限。出现故障或 USB 电压低于 4.60 V 时会自动停止；大多数电脑 USB 口在到达最高一级之前就会触发。 |
 
-`n` goes to the next part or step, `x` turns the LEDs and LED power off, `reboot` restarts the XIAO and `?` prints help. The Serial Monitor only takes commands, so write down what you see somewhere else.
+`n` 进入下一部分或下一步，`x` 关掉灯珠和 LED 电源，`reboot` 重启 XIAO，`?` 显示帮助。串口监视器只用来输入命令，看到的现象请另外记下来。
 
-## Files
+## 文件说明
 
-| Path | Contents |
+| 路径 | 内容 |
 |---|---|
-| `star_modes/`, `Test/star_power_test/` | The two sketches. Each holds its own copy of `star_hw.h` / `star_hw.cpp`, the safety layer every LED frame goes through, and of `led_map.h`. |
-| `led_map.csv` | Ring, star point, position and chain index of every LED. |
-| `tools/gen_led_map.py` | Checks `led_map.csv` and generates a sketch's `led_map.h`, for example `python tools/gen_led_map.py star_modes/led_map.h`. Never edit `led_map.h` by hand. |
-| `MCU Xiao ESP32/` | The XIAO ESP32-S3 datasheet. |
-| `CLAUDE.md` | Developer notes: hardware facts, pin map, firmware safety rules and how the code is organized. Written for Claude Code, the AI assistant used on this project, but readable by anyone. |
+| `star_modes/`, `Test/star_power_test/` | 两个程序。每个都有自己的一份 `star_hw.h` / `star_hw.cpp`（每一帧 LED 数据都要经过的安全层）和 `led_map.h`。 |
+| `led_map.csv` | 每颗灯珠所在的圈、星角、位置和灯链序号。 |
+| `tools/gen_led_map.py` | 检查 `led_map.csv` 并为程序生成 `led_map.h`，例如 `python tools/gen_led_map.py star_modes/led_map.h`。不要手动修改 `led_map.h`。 |
+| `enclosure/` | 3D 打印外壳的 4 个 STEP 模型。 |
+| `images/` | 本简介用到的照片和渲染图。 |
+| `MCU Xiao ESP32/` | XIAO ESP32-S3 的数据手册。 |
+| `CLAUDE.md` | 开发笔记（英文）：硬件参数、引脚表、固件安全规则和代码结构。是写给本项目使用的 AI 编程助手 Claude Code 看的，但任何人都能读。 |
 
-New effects go in star_modes. Every frame must go through `star::sendFrame()`, because calling `FastLED.show()` directly skips the current cap. CLAUDE.md lists the rules.
+新灯效写在 star_modes 里。每一帧都必须经过 `star::sendFrame()`，因为直接调用 `FastLED.show()` 会绕过电流上限。具体规则见 CLAUDE.md。
