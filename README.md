@@ -1,6 +1,6 @@
 # 婷婷喜乐圣诞星 Christmas Star of Joy
 
-为 **Joyce** 制作的开源圣诞星 🎄
+为 **Joyce 婷婷** 制作的开源圣诞星 🎄，祝天下所有有缘人圣诞快乐，Wish all lovely couples a very merry Christmas ❤️
 
 ## 项目概览
 
@@ -43,7 +43,7 @@
 | **3D 打印外壳（白色）** | **7 × M3×20 螺丝 + 7 × M3 螺母** |
 | ![3D 打印外壳](images/photo-enclosure.png) | ![螺丝和螺母](images/photo-screws-nuts.png) |
 
-## CAD 渲染图
+## 3D打印外壳CAD 渲染图
 
 | 星星夹（前） | 星星夹（后） |
 | :---: | :---: |
@@ -159,3 +159,11 @@ arduino-cli upload -p COM5 --fqbn esp32:esp32:XIAO_ESP32S3 star_modes
 | `CLAUDE.md` | 开发笔记（英文）：硬件参数、引脚表、固件安全规则和代码结构。是写给本项目使用的 AI 编程助手 Claude Code 看的，但任何人都能读。 |
 
 新灯效写在 star_modes 里。每一帧都必须经过 `star::sendFrame()`，因为直接调用 `FastLED.show()` 会绕过电流上限。具体规则见 CLAUDE.md。
+
+## 写在最后
+
+这颗星，是我在加州一号公路的旅行里送给婷婷的。送星星那天，我们在 La Jolla 看了这一路的第三个日落。
+
+这个秋季学期，我在创业做原型机，PCB、硬件、程序样样都要上手。最忙、压力最大的那几个月，是她陪着我过来的。一学期攒下的东西，都放进了这颗星里。
+
+这一路记得住的，都是她在身边的时候。谢谢你，婷婷。我爱你，往后的日落，我都想和你一起看。
