@@ -1,7 +1,7 @@
-// star_modes.ino: Christmas Star with a list of modes (Rings, Breathe, Glow, Radiate, Fill).
+// star_modes.ino: Christmas Star with a list of modes (Rings, Breathe, Glow, Radiate, Fill, Snow).
 // The B (BOOT) button on the XIAO steps through the mode list below. The current mode is
 // saved in flash and comes back after unplugging. All LED output goes through star_hw, which
-// enforces the Section 6 rules of star_hardware_prompt.md. After an LED fault, LED power
+// enforces the firmware rules in CLAUDE.md. After an LED fault, LED power
 // stays off and the XIAO's user LED stays on until a reboot.
 //
 // Board: XIAO_ESP32S3 (esp32 core 3.3.10), default options. Library: FastLED 3.10.3.
@@ -22,12 +22,13 @@ struct Rgb {
   uint8_t r, g, b;
 };
 
-enum class Effect : uint8_t { Rings, Radiate, Breathe, Glow, Fill };
+enum class Effect : uint8_t { Rings, Radiate, Breathe, Glow, Fill, Snow };
 
 struct Mode {
   Effect effect;
   Rgb color;
-  uint32_t timeMs;  // Rings, Radiate and Fill: per ring. Breathe: per breath. Glow: not used.
+  uint32_t timeMs;  // Rings, Radiate and Fill: per ring. Breathe: per breath. Snow: between new
+                    // flakes. Glow: not used.
   const char* name;
 };
 
@@ -37,10 +38,13 @@ constexpr Rgb kWhite = {110, 110, 110};  // about the same current as the gold
 
 // ---- Mode list: the B button steps through it in order ----
 constexpr Mode kModes[] = {
-    {Effect::Rings, kGold, 2000, "Rings, gold"},
-    {Effect::Radiate, kGold, 2000, "Radiate, gold"},
-    {Effect::Breathe, kGold, 6000, "Breathe, gold"},
     {Effect::Fill, kGold, 2000, "Fill, gold"},
+    {Effect::Radiate, kGold, 2000, "Radiate, gold"},
+    {Effect::Rings, kGold, 2000, "Rings, gold"},
+    {Effect::Breathe, kGold, 6000, "Breathe, gold"},
+    {Effect::Glow, kGold, 0, "Glow, gold"},
+    {Effect::Glow, kWhite, 0, "Glow, white"},
+    {Effect::Snow, kWhite, 900, "Snow, white"},
 };
 constexpr uint8_t kModeCount = sizeof(kModes) / sizeof(kModes[0]);
 
@@ -58,6 +62,18 @@ constexpr uint32_t kFrameMs = 20;          // 50 frames per second
 constexpr uint32_t kDebounceMs = 50;       // B button
 constexpr uint32_t kVbusCheckMs = 100;     // the lowest VBUS is tracked while a mode runs
 
+// ---- Snow (December 20, 2026) ----
+// Flakes fall from above the star with a gentle sway. Flakes that reach the bottom point settle
+// there, filling it row by row from its tip. The full pile holds, melts away, and it starts over.
+constexpr float kFlakeMinMmS = 12.0f;    // fall speed, picked at random for each flake
+constexpr float kFlakeMaxMmS = 18.0f;
+constexpr float kFlakeSizeMm = 4.5f;     // a soft spot about one LED spacing wide
+constexpr float kFlakeSwayMm = 4.0f;     // side to side,
+constexpr uint32_t kFlakeSwayMs = 3000;  // once every this long
+constexpr uint32_t kPileHoldMs = 5000;   // the full pile holds this long,
+constexpr uint32_t kPileMeltMs = 5000;   // then melts away over this long
+constexpr uint8_t kMaxFlakes = 16;       // room for every flake in the air: about 13 at once
+
 constexpr uint8_t kPinButton = 0;  // the XIAO's B (BOOT) button, LOW while pressed
 constexpr uint8_t kRings = led_map::kRingCount;
 
@@ -72,6 +88,9 @@ constexpr uint32_t peakSum(const Mode& m) {
 
 constexpr bool allModesUnderCap() {
   for (const Mode& m : kModes) {
+    // Snow's brightest frame depends on where its random flakes fall: the full pile plus the
+    // flakes peaked at about 0.6 A in a 10-minute simulation. star::sendFrame() caps it anyway.
+    if (m.effect == Effect::Snow) continue;
     if (peakSum(m) > star::kCapSum) return false;
   }
   return true;
@@ -171,6 +190,128 @@ void drawFill(uint32_t t, Rgb c, uint32_t fadeMs) {
   }
 }
 
+// Snow. Unlike the other effects it keeps state: the flakes in the air and the pile.
+constexpr uint8_t countPileLeds() {
+  uint8_t n = 0;
+  for (const led_map::Led& l : led_map::kLeds) n += l.point == led_map::kBottom;
+  return n;
+}
+constexpr uint8_t kPileLeds = countPileLeds();  // the bottom point's LEDs
+
+struct Flake {
+  uint32_t t0;  // when it appeared, ms since the mode started
+  float x0, mmPerS, phase;
+};
+Flake gFlakes[kMaxFlakes];
+uint8_t gFlakeCount = 0;
+uint32_t gNextFlakeMs = 0;
+float gFlakeTopMm, gFlakeBottomMm, gFlakeHalfWidthMm;  // set by setupSnow()
+uint8_t gPile[kPileLeds];  // LED indexes of the bottom point, lowest first
+bool gSettled[kPileLeds];
+uint8_t gSettledCount = 0;
+uint32_t gPileFullMs = 0;
+
+// From the LED map: where flakes appear and vanish, and the bottom point's LEDs, lowest first.
+void setupSnow() {
+  float top = -1e9f, bottom = 1e9f, halfWidth = 0.0f;
+  uint8_t n = 0;
+  for (uint8_t i = 0; i < star::kLedCount; i++) {
+    const led_map::Led& l = led_map::kLeds[i];
+    top = fmaxf(top, l.y_mm);
+    bottom = fminf(bottom, l.y_mm);
+    halfWidth = fmaxf(halfWidth, fabsf(l.x_mm));
+    if (l.point != led_map::kBottom) continue;
+    uint8_t k = n++;  // insertion sort by height
+    while (k > 0 && led_map::kLeds[gPile[k - 1]].y_mm > l.y_mm) {
+      gPile[k] = gPile[k - 1];
+      k--;
+    }
+    gPile[k] = i;
+  }
+  gFlakeTopMm = top + 3 * kFlakeSizeMm;  // out of sight: a flake's glow reaches about 3 sizes
+  gFlakeBottomMm = bottom - 3 * kFlakeSizeMm;
+  gFlakeHalfWidthMm = halfWidth;
+}
+
+void clearPile() {
+  for (bool& s : gSettled) s = false;
+  gSettledCount = 0;
+}
+
+void resetSnow() {
+  gFlakeCount = 0;
+  gNextFlakeMs = 0;
+  clearPile();
+}
+
+float randomBetween(float lo, float hi) {
+  return lo + (hi - lo) * random(0, 10001) / 10000.0f;
+}
+
+// A flake that reaches the lowest row of the pile that isn't full settles in that row, in the
+// empty LED nearest to it. A row is the pile LEDs at one height; rows are 7 mm apart.
+bool settleOnPile(float fx, float fy, uint32_t t) {
+  uint8_t first = 0;
+  while (gSettled[first]) first++;  // the pile isn't full, so this stops inside it
+  const float rowY = led_map::kLeds[gPile[first]].y_mm;
+  if (fy > rowY) return false;
+  float halfWidth = 0.0f, nearest = 1e9f;
+  uint8_t pick = first;
+  for (uint8_t k = 0; k < kPileLeds; k++) {
+    const led_map::Led& l = led_map::kLeds[gPile[k]];
+    if (fabsf(l.y_mm - rowY) > 0.5f) continue;
+    halfWidth = fmaxf(halfWidth, fabsf(l.x_mm));
+    if (!gSettled[k] && fabsf(l.x_mm - fx) < nearest) {
+      nearest = fabsf(l.x_mm - fx);
+      pick = k;
+    }
+  }
+  if (fabsf(fx) > halfWidth + kFlakeSizeMm) return false;  // falls past the side of the point
+  gSettled[pick] = true;
+  if (++gSettledCount == kPileLeds) gPileFullMs = t;
+  return true;
+}
+
+void drawSnow(uint32_t t, Rgb c, uint32_t newFlakeMs) {
+  for (; t >= gNextFlakeMs; gNextFlakeMs += newFlakeMs) {
+    if (gFlakeCount == kMaxFlakes) continue;
+    gFlakes[gFlakeCount++] = {gNextFlakeMs, randomBetween(-gFlakeHalfWidthMm, gFlakeHalfWidthMm),
+                              randomBetween(kFlakeMinMmS, kFlakeMaxMmS), randomBetween(0.0f, (float)TWO_PI)};
+  }
+  float pile = 1.0f;  // the pile's level as seen by the eye; it drops to 0 while melting
+  if (gSettledCount == kPileLeds) {
+    const uint32_t since = t - gPileFullMs;
+    if (since >= kPileHoldMs + kPileMeltMs) {
+      clearPile();
+    } else if (since > kPileHoldMs) {
+      pile = 1.0f - (float)(since - kPileHoldMs) / kPileMeltMs;
+    }
+  }
+  float level[star::kLedCount] = {};
+  uint8_t kept = 0;
+  for (uint8_t f = 0; f < gFlakeCount; f++) {
+    const Flake fl = gFlakes[f];
+    const uint32_t age = t - fl.t0;
+    const float fy = gFlakeTopMm - fl.mmPerS * age / 1000.0f;
+    const float fx = fl.x0 + kFlakeSwayMm * sinf((float)TWO_PI * age / kFlakeSwayMs + fl.phase);
+    if (fy < gFlakeBottomMm) continue;                                  // fell past the star
+    if (gSettledCount < kPileLeds && settleOnPile(fx, fy, t)) continue;  // became part of the pile
+    gFlakes[kept++] = fl;
+    for (uint8_t i = 0; i < star::kLedCount; i++) {
+      const float dx = led_map::kLeds[i].x_mm - fx, dy = led_map::kLeds[i].y_mm - fy;
+      const float d2 = dx * dx + dy * dy;
+      if (d2 < 9 * kFlakeSizeMm * kFlakeSizeMm) {
+        level[i] = fmaxf(level[i], expf(-d2 / (2 * kFlakeSizeMm * kFlakeSizeMm)));
+      }
+    }
+  }
+  gFlakeCount = kept;
+  for (uint8_t k = 0; k < kPileLeds; k++) {
+    if (gSettled[k]) level[gPile[k]] = fmaxf(level[gPile[k]], pile);
+  }
+  for (uint8_t i = 0; i < star::kLedCount; i++) fillScaled(i, 1, c, dutyFor(level[i], 1.0f));
+}
+
 // Fill leds[] for mode m at time t (ms) since the mode started.
 void drawMode(const Mode& m, uint32_t t) {
   fill_solid(star::leds, star::kLedCount, CRGB::Black);
@@ -180,6 +321,7 @@ void drawMode(const Mode& m, uint32_t t) {
     case Effect::Breathe: drawBreathe(t, m.color, m.timeMs); break;
     case Effect::Glow: fillScaled(0, star::kLedCount, m.color, kWholeStarPct / 100.0f); break;
     case Effect::Fill: drawFill(t, m.color, m.timeMs); break;
+    case Effect::Snow: drawSnow(t, m.color, m.timeMs); break;
   }
 }
 
@@ -214,6 +356,7 @@ void printBanner() {
 void selectMode(uint8_t mode) {
   gMode = mode;
   gModeStartMs = millis();
+  resetSnow();  // Snow keeps time from the mode's start
   gMinMv = UINT32_MAX;
   gSavePending = true;  // written to flash between frames, see loop()
   Serial.printf("Mode %u of %u: %s\n", gMode + 1, kModeCount, kModes[gMode].name);
@@ -236,6 +379,7 @@ void startAnimation() {
   const uint32_t now = millis();
   gRunning = true;
   gModeStartMs = now;
+  resetSnow();
   gLastFrameMs = now - kFrameMs;  // first frame right away
   gLastVbusMs = now - kVbusCheckMs;
   gMinMv = UINT32_MAX;
@@ -321,6 +465,7 @@ bool readCommand(char* out, size_t outSize) {
 void setup() {
   star::begin();                      // LED_EN LOW and LED_DATA LOW before anything else
   pinMode(kPinButton, INPUT_PULLUP);  // B button
+  setupSnow();
   gPrefs.begin("star", false);
   gMode = gPrefs.getUChar("mode", 0);
   if (gMode >= kModeCount) gMode = 0;  // saved from a longer mode list

@@ -1,4 +1,4 @@
-// star_hw.cpp: see star_hw.h. Section numbers refer to star_hardware_prompt.md.
+// star_hw.cpp: see star_hw.h. Rule numbers refer to the firmware rules in CLAUDE.md.
 #include "star_hw.h"
 
 namespace star {
