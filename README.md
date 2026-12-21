@@ -22,7 +22,7 @@
 | --- | --- |
 | 固件 | [本仓库](https://github.com/KediYan/Christmas-Star-for-Joyce)，见下文「两个程序」 |
 | 3D 打印外壳 | [enclosure](enclosure/) 文件夹（4 个 STEP 文件） |
-| 原理图和 PCB | 链接待定 |
+| 原理图和 PCB | [立创开源硬件平台](https://oshwhub.com/eda_rykjdper/project_tklldinu) |
 
 ## 材料清单
 
@@ -161,9 +161,9 @@ arduino-cli upload -p COM5 --fqbn esp32:esp32:XIAO_ESP32S3 star_modes
 新灯效写在 star_modes 里。每一帧都必须经过 `star::sendFrame()`，因为直接调用 `FastLED.show()` 会绕过电流上限。具体规则见 CLAUDE.md。
 
 ## 写在最后
+ 
+这颗星，是我在加州一号公路的旅行里送给Joyce的。送星星那天，我们在 La Jolla 看了这一路的第三个日落。
+ 
+这个秋季学期，我在创业做原型机，PCB、硬件、程序样样都要上手。最忙、压力最大的那几个月，是她陪着我过来的。所以我把一学期攒下和积累得经验都放进了这颗星里。
 
-这颗星，是我在加州一号公路的旅行里送给婷婷的。送星星那天，我们在 La Jolla 看了这一路的第三个日落。
-
-这个秋季学期，我在创业做原型机，PCB、硬件、程序样样都要上手。最忙、压力最大的那几个月，是她陪着我过来的。一学期攒下的东西，都放进了这颗星里。
-
-这一路记得住的，都是她在身边的时候。谢谢你，婷婷。我爱你，往后的日落，我都想和你一起看。
+这一路记得住的，都是她在身边的时候。Thank you, and I love you, Joyce。往后的日落，我都想和你一起看。
